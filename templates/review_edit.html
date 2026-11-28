@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% set active_page = 'review' %}
+{% block title %}Edit Draft &middot; {{ draft.name }} &middot; RA Outreach{% endblock %}
+
+{% block content %}
+{# Parse source_links + research_notes once #}
+{% set source_links = [] %}
+{% set research_notes = {} %}
+{% if draft.source_links %}
+    {% set source_links = draft.source_links | from_json %}
+{% endif %}
+{% if draft.research_notes %}
+    {% set research_notes = draft.research_notes | from_json %}
+{% endif %}
+
+<a href="/review" class="back-link">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+    </svg>
+    Back to Review
+</a>
+
+<header class="page-header">
+    <h1>{{ draft.name }}</h1>
+    <p class="page-subhead">
+        {{ draft.university }}{% if draft.country %} &middot; {{ draft.country }}{% endif %}
+    </p>
+</header>
+
+<div class="edit-layout">
+    <aside class="prof-card" aria-label="Professor info">
+        <div class="prof-card-section">
+            <h2 class="prof-name">{{ draft.name }}</h2>
+            <p class="prof-meta">
+                {{ draft.university }}{% if draft.country %} &middot; {{ draft.country }}{% endif %}
+            </p>
+            {% if draft.research_area %}
+            <span class="badge badge-area">{{ draft.research_area }}</span>
+            {% endif %}
+        </div>
+
+        {% if papers and papers|length > 0 %}
+        <div class="prof-card-section">
+            <h3 class="prof-section-title">Recent Papers</h3>
+            <ul class="paper-list">
+                {% for paper in papers %}
+                <li class="paper-item">
+                    {% if paper is mapping %}
+                        {% if paper.url %}<a href="{{ paper.url }}" target="_blank" rel="noopener noreferrer">{{ paper.title or paper.url }}</a>
+                        {% else %}{{ paper.title or paper }}{% endif %}
+                        {% if paper.year %}<span class="paper-year">({{ paper.year }})</span>{% endif %}
+                    {% else %}
+                        {{ paper }}
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if draft.faculty_url %}
+        <div class="prof-card-section">
+            <h3 class="prof-section-title">Faculty Page</h3>
+            <a href="{{ draft.faculty_url }}" target="_blank" rel="noopener noreferrer" class="ext-link">
+                {{ draft.faculty_url }}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                </svg>
+            </a>
+        </div>
+        {% endif %}
+
+        {# Score + affinity badges #}
+        {% if draft.score is not none or draft.affinity_score is not none %}
+        <div class="prof-card-section">
+            <h3 class="prof-section-title">Match Signals</h3>
+            <div class="match-signals">
+                {% if draft.score is not none %}
+                    {% set sc_class = 'high' if draft.score >= 80 else ('mid' if draft.score >= 60 else 'low') %}
+                    <span class="score-badge score-{{ sc_class }}">Fit {{ draft.score }}</span>
+                {% endif %}
+                {% if draft.affinity_score is not none and draft.affinity_score >= 50 %}
+                    <span class="affinity-badge">Affinity {{ draft.affinity_score }}</span>
+                {% endif %}
+            </div>
+            {% if draft.score_reasoning %}
+                <p class="match-reasoning"><strong>Why this score:</strong> {{ draft.score_reasoning }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {# Research notes from Stage 2 (Gemini grounded research) #}
+        {% if research_notes %}
+        <div class="prof-card-section">
+            <h3 class="prof-section-title">Research Notes</h3>
+            {% if research_notes.recent_focus %}
+                <p class="research-detail"><strong>Recent focus:</strong> {{ research_notes.recent_focus }}</p>
+            {% endif %}
+            {% if research_notes.is_taking_students and research_notes.is_taking_students != 'unknown' %}
+                <p class="research-detail"><strong>Taking students:</strong> {{ research_notes.is_taking_students }}</p>
+            {% endif %}
+            {% if research_notes.notable_signals %}
+                <p class="research-detail"><strong>Notable:</strong> {{ research_notes.notable_signals }}</p>
+            {% endif %}
+            {% if research_notes.lab_url %}
+                <p class="research-detail"><strong>Lab page:</strong>
+                    <a href="{{ research_notes.lab_url }}" target="_blank" rel="noopener noreferrer" class="ext-link">{{ research_notes.lab_url }}</a>
+                </p>
+            {% endif %}
+            {% if research_notes.confidence %}
+                <p class="research-detail muted">Gemini confidence: {{ research_notes.confidence }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        {# Sources from Gemini grounded search — clickable for verification #}
+        {% if source_links and source_links|length > 0 %}
+        <div class="prof-card-section">
+            <h3 class="prof-section-title">Sources <span class="counter-pill">{{ source_links|length }}</span></h3>
+            <ul class="source-list">
+                {% for src in source_links %}
+                <li class="source-item">
+                    <a href="{{ src.uri }}" target="_blank" rel="noopener noreferrer" class="source-link">
+                        <span class="source-title">{{ src.title or src.uri }}</span>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                            <polyline points="15 3 21 3 21 9"></polyline>
+                            <line x1="10" y1="14" x2="21" y2="3"></line>
+                        </svg>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </aside>
+
+    <section class="edit-card" aria-label="Edit draft">
+        <form method="POST" action="/save/{{ draft.id }}" class="edit-form">
+            <div class="form-row">
+                <label for="subject" class="form-label">Subject</label>
+                <input type="text" id="subject" name="subject" class="form-input" value="{{ draft.subject or '' }}" required>
+            </div>
+            <div class="form-row">
+                <label for="body" class="form-label">Body</label>
+                <textarea id="body" name="body" class="form-textarea" rows="20" required>{{ draft.body or '' }}</textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-success" formaction="/approve/{{ draft.id }}">Approve &amp; Queue</button>
+                <button type="submit" class="btn btn-primary" formaction="/save/{{ draft.id }}">Save Edits</button>
+                <button type="submit" class="btn btn-ghost" formaction="/skip/{{ draft.id }}">Skip</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+{% set active_page = 'insights' %}
+{% block title %}Insights &middot; RA Outreach Pipeline{% endblock %}
+
+{% block content %}
+{% set _stats = stats or {} %}
+{% set _total_scored = _stats.total_scored if _stats.total_scored is defined and _stats.total_scored is not none else 0 %}
+{% set _total_unscored = _stats.total_unscored if _stats.total_unscored is defined and _stats.total_unscored is not none else 0 %}
+{% set _total_all = _total_scored + _total_unscored %}
+{% set _max_score = _stats.max_score if _stats.max_score is defined else none %}
+{% set _min_score = _stats.min_score if _stats.min_score is defined else none %}
+{% set _avg_score = _stats.avg_score if _stats.avg_score is defined else none %}
+{% set _median_score = _stats.median_score if _stats.median_score is defined else none %}
+{% set _by_topic = _stats.by_topic if _stats.by_topic is defined and _stats.by_topic is not none else [] %}
+{% set _by_country = _stats.by_country if _stats.by_country is defined and _stats.by_country is not none else [] %}
+{% set _distribution = _stats.distribution if _stats.distribution is defined and _stats.distribution is not none else [] %}
+{% set _max_possible = _stats.max_possible if _stats.max_possible is defined and _stats.max_possible is not none else 100 %}
+{% set _filter = current_filter or {} %}
+{% set _filter_topic = _filter.topic if _filter.topic is defined else '' %}
+{% set _filter_country = _filter.country if _filter.country is defined else '' %}
+{% set _filter_min_score = _filter.min_score if _filter.min_score is defined else 0 %}
+{% set _filter_limit = _filter.limit if _filter.limit is defined else 50 %}
+{% set _filter_sort = _filter.sort if _filter.sort is defined else 'score_desc' %}
+{% set _filter_q = _filter.q if _filter.q is defined else '' %}
+{% set _topics = topics or [] %}
+{% set _countries = countries or [] %}
+{% set _top_profs = top_profs or [] %}
+
+<header class="page-header">
+    <h1>Insights</h1>
+    <p class="page-subhead">Stage 1.5 scoring results &mdash; distribution, top professors, and breakdowns.</p>
+</header>
+
+{% if _total_scored == 0 %}
+<section class="empty-state" aria-label="No scoring data">
+    <div class="empty-state-icon" aria-hidden="true">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 14l4-4 4 4 5-6"></path>
+        </svg>
+    </div>
+    <h2 class="empty-state-title">No professors scored yet</h2>
+    <p class="empty-state-text">Run Stage 1.5 from the dashboard to score discovered professors.</p>
+    <a href="/" class="btn btn-primary">Back to Dashboard</a>
+</section>
+{% else %}
+
+<section class="stats-grid stats-grid-4" aria-label="Scoring stats">
+    <div class="stat-card">
+        <span class="stat-label">Scored</span>
+        <span class="stat-value">
+            {{ _total_scored }}<span class="stat-divider"> / </span><span class="stat-cap">{{ _total_all }}</span>
+        </span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Max Score</span>
+        <span class="stat-value">{{ _max_score if _max_score is not none else '—' }}</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Average</span>
+        <span class="stat-value">{{ _avg_score|round(1) if _avg_score is not none else '—' }}</span>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Median</span>
+        <span class="stat-value">{{ _median_score if _median_score is not none else '—' }}</span>
+    </div>
+</section>
+
+<section class="insights-section" aria-label="Score distribution">
+    <h2 class="section-title">Score Distribution</h2>
+    {% if _distribution and _distribution|length > 0 %}
+        {% set _max_bucket_count = _distribution|map(attribute='count')|max %}
+        {% if _max_bucket_count == 0 %}{% set _max_bucket_count = 1 %}{% endif %}
+        <div class="distribution-chart" role="list" aria-label="Score buckets">
+            {% for bucket in _distribution %}
+                {% set _bcount = bucket.count or 0 %}
+                {% set _pct = (_bcount / _max_bucket_count * 100) if _max_bucket_count > 0 else 0 %}
+                <div class="distribution-bar-row" role="listitem">
+                    <span class="distribution-bar-label">{{ bucket.bucket }}</span>
+                    <div class="distribution-bar" role="progressbar"
+                         aria-valuemin="0"
+                         aria-valuemax="{{ _max_bucket_count }}"
+                         aria-valuenow="{{ _bcount }}"
+                         aria-label="{{ bucket.bucket }}: {{ _bcount }} professors">
+                        <div class="distribution-bar-fill" style="width: {{ '%.1f'|format(_pct) }}%"></div>
+                    </div>
+                    <span class="distribution-bar-count">{{ _bcount }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="muted-note">No distribution data available.</p>
+    {% endif %}
+</section>
+
+<section class="insights-section" aria-label="Top professors">
+    <h2 class="section-title">Top Professors</h2>
+
+    <form method="GET" action="/insights" class="insights-filters" aria-label="Filter professors">
+        <div class="filter-field filter-field-grow">
+            <label for="filter-q" class="filter-label">Search</label>
+            <input
+                type="text"
+                id="filter-q"
+                name="q"
+                class="form-input"
+                placeholder="Filter by name"
+                value="{{ _filter_q }}"
+            >
+        </div>
+        <div class="filter-field">
+            <label for="filter-topic" class="filter-label">Topic</label>
+            <select id="filter-topic" name="topic" class="form-input">
+                <option value="">All topics</option>
+                {% for t in _topics %}
+                    <option value="{{ t }}" {% if _filter_topic == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="filter-country" class="filter-label">Country</label>
+            <select id="filter-country" name="country" class="form-input">
+                <option value="">All countries</option>
+                {% for c in _countries %}
+                    <option value="{{ c }}" {% if _filter_country == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field filter-field-min-score">
+            <label for="filter-min-score" class="filter-label">
+                Min score <span class="filter-label-meta" id="filter-min-score-display">{{ _filter_min_score }}</span>
+            </label>
+            <input
+                type="range"
+                id="filter-min-score"
+                name="min_score"
+                min="0"
+                max="100"
+                step="1"
+                value="{{ _filter_min_score }}"
+                class="filter-range"
+                oninput="document.getElementById('filter-min-score-display').textContent = this.value"
+            >
+        </div>
+        <div class="filter-field">
+            <label for="filter-sort" class="filter-label">Sort</label>
+            <select id="filter-sort" name="sort" class="form-input">
+                <option value="score_desc" {% if _filter_sort == 'score_desc' %}selected{% endif %}>Score &darr;</option>
+                <option value="score_asc" {% if _filter_sort == 'score_asc' %}selected{% endif %}>Score &uarr;</option>
+                <option value="name_asc" {% if _filter_sort == 'name_asc' %}selected{% endif %}>Name A&ndash;Z</option>
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="filter-limit" class="filter-label">Limit</label>
+            <select id="filter-limit" name="limit" class="form-input">
+                {% for n in [25, 50, 100, 200] %}
+                    <option value="{{ n }}" {% if _filter_limit == n %}selected{% endif %}>{{ n }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Apply</button>
+            <a href="/insights" class="btn btn-ghost">Reset</a>
+        </div>
+    </form>
+
+    {% if _top_profs and _top_profs|length > 0 %}
+    <div class="insights-table-wrap">
+        <table class="insights-table" aria-label="Top scored professors">
+            <thead>
+                <tr>
+                    <th scope="col" class="col-rank">#</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">University</th>
+                    <th scope="col">Country</th>
+                    <th scope="col">Topic</th>
+                    <th scope="col" class="col-score">Score</th>
+                    <th scope="col">Reasoning</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for prof in _top_profs %}
+                    {% set _score = prof.score if prof.score is not none else 0 %}
+                    {% if _score >= 80 %}
+                        {% set _score_class = 'score-high' %}
+                    {% elif _score >= 60 %}
+                        {% set _score_class = 'score-mid' %}
+                    {% else %}
+                        {% set _score_class = 'score-low' %}
+                    {% endif %}
+                    <tr>
+                        <td class="col-rank">{{ loop.index }}</td>
+                        <td class="cell-name">{{ prof.name or '—' }}</td>
+                        <td class="cell-university">{{ prof.university or '—' }}</td>
+                        <td>{{ prof.country or '—' }}</td>
+                        <td>
+                            {% if prof.research_area %}
+                                <span class="badge badge-area">{{ prof.research_area }}</span>
+                            {% else %}
+                                <span class="muted-note">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-score">
+                            <span class="score-badge {{ _score_class }}">{{ _score }}</span>
+                            {% if prof.affinity_score is defined and prof.affinity_score is not none and prof.affinity_score > 0 %}
+                                <span class="affinity-badge" title="Affinity score">Affinity {{ prof.affinity_score }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="reasoning-cell">
+                            {% if prof.score_reasoning %}
+                                <details class="reasoning-details">
+                                    <summary class="reasoning-summary">{{ prof.score_reasoning }}</summary>
+                                    <div class="reasoning-body">{{ prof.score_reasoning }}</div>
+                                </details>
+                            {% else %}
+                                <span class="muted-note">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state" role="status">
+        <h3 class="empty-state-title">No professors match your filters</h3>
+        <p class="empty-state-text">Try widening the filters or resetting them.</p>
+        <a href="/insights" class="btn btn-secondary">Reset filters</a>
+    </div>
+    {% endif %}
+</section>
+
+<div class="breakdown-grid">
+    <section class="insights-section breakdown-section" aria-label="Topic breakdown">
+        <h2 class="section-title">By Topic</h2>
+        {% if _by_topic and _by_topic|length > 0 %}
+            {% set _topic_max_count = _by_topic|map(attribute='count')|max %}
+            {% if _topic_max_count == 0 %}{% set _topic_max_count = 1 %}{% endif %}
+            <ul class="breakdown-list">
+                {% for row in _by_topic %}
+                    {% set _rcount = row.count or 0 %}
+                    {% set _ravg = row.avg_score if row.avg_score is not none else 0 %}
+                    {% set _rpct = (_rcount / _topic_max_count * 100) if _topic_max_count > 0 else 0 %}
+                    <li class="breakdown-item">
+                        <div class="breakdown-head">
+                            <span class="breakdown-name">{{ row.topic or 'Unknown' }}</span>
+                            <span class="breakdown-meta">
+                                <span class="breakdown-count">{{ _rcount }}</span>
+                                <span class="breakdown-sep">&middot;</span>
+                                <span class="breakdown-avg">avg {{ _ravg|round(1) }}</span>
+                            </span>
+                        </div>
+                        <div class="breakdown-bar" aria-hidden="true">
+                            <div class="breakdown-bar-fill" style="width: {{ '%.1f'|format(_rpct) }}%"></div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted-note">No topic data available.</p>
+        {% endif %}
+    </section>
+
+    <section class="insights-section breakdown-section" aria-label="Country breakdown">
+        <h2 class="section-title">By Country</h2>
+        {% if _by_country and _by_country|length > 0 %}
+            {% set _country_max_count = _by_country|map(attribute='count')|max %}
+            {% if _country_max_count == 0 %}{% set _country_max_count = 1 %}{% endif %}
+            <ul class="breakdown-list">
+                {% for row in _by_country %}
+                    {% set _rcount = row.count or 0 %}
+                    {% set _ravg = row.avg_score if row.avg_score is not none else 0 %}
+                    {% set _rpct = (_rcount / _country_max_count * 100) if _country_max_count > 0 else 0 %}
+                    <li class="breakdown-item">
+                        <div class="breakdown-head">
+                            <span class="breakdown-name">{{ row.country or 'Unknown' }}</span>
+                            <span class="breakdown-meta">
+                                <span class="breakdown-count">{{ _rcount }}</span>
+                                <span class="breakdown-sep">&middot;</span>
+                                <span class="breakdown-avg">avg {{ _ravg|round(1) }}</span>
+                            </span>
+                        </div>
+                        <div class="breakdown-bar" aria-hidden="true">
+                            <div class="breakdown-bar-fill" style="width: {{ '%.1f'|format(_rpct) }}%"></div>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted-note">No country data available.</p>
+        {% endif %}
+    </section>
+</div>
+
+{% endif %}
+{% endblock %}

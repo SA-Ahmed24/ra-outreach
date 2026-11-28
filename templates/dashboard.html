@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% set active_page = 'dashboard' %}
+{% block title %}Dashboard &middot; RA Outreach Pipeline{% endblock %}
+
+{% block content %}
+<div data-page="dashboard">
+    {% set has_setup_issues = setup_checks and setup_checks|selectattr('status', 'in', ['missing', 'warn'])|list|length > 0 %}
+    {% if has_setup_issues %}
+    <section class="banner banner-warn" role="alert">
+        <div class="banner-header">
+            <span class="banner-icon" aria-hidden="true">&#9888;</span>
+            <h2 class="banner-title">Setup needed</h2>
+        </div>
+        <p class="banner-body">A few things need attention before the pipeline can run end-to-end.</p>
+        <ul class="check-list">
+            {% for check in setup_checks if check.status in ['missing', 'warn'] %}
+            <li class="check-item">
+                <span class="status-icon status-{{ check.status }}" aria-label="{{ check.status }}">
+                    {% if check.status == 'ok' %}&#10003;{% elif check.status == 'warn' %}&#9888;{% else %}&#10005;{% endif %}
+                </span>
+                <div class="check-text">
+                    <strong>{{ check.name }}</strong>
+                    {% if check.detail %}<span class="check-detail">{{ check.detail }}</span>{% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        <a href="/settings" class="btn btn-secondary">Open Settings &rarr;</a>
+    </section>
+    {% endif %}
+
+    <header class="page-header">
+        <h1>Dashboard</h1>
+        <p class="page-subhead">Run the outreach pipeline stage by stage.</p>
+    </header>
+
+    <section class="stats-grid" aria-label="Pipeline stats">
+        <div class="stat-card">
+            <span class="stat-label">Discovered</span>
+            <span class="stat-value" data-stat="professors_total">{{ stats.professors_total }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Enriched</span>
+            <span class="stat-value" data-stat="professors_enriched">{{ stats.professors_enriched }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Drafts</span>
+            <span class="stat-value" data-stat="drafts">{{ stats.drafts }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Approved</span>
+            <span class="stat-value" data-stat="approved">{{ stats.approved }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Sent Today</span>
+            <span class="stat-value">
+                <span data-stat="sent_today">{{ stats.sent_today }}</span><span class="stat-divider">/</span><span class="stat-cap">15</span>
+            </span>
+        </div>
+    </section>
+
+    {% set _usage = usage or {} %}
+    {% set _daily_limit = _usage.daily_limit if _usage.daily_limit is defined else 1500 %}
+    {% set _used_today = _usage.used_today if _usage.used_today is defined else 0 %}
+    {% set _by_source = _usage.by_source if _usage.by_source is defined else {} %}
+    {% set _score_calls = _by_source.score if _by_source.score is defined else 0 %}
+    {% set _draft_calls = _by_source.draft if _by_source.draft is defined else 0 %}
+    {% set _model_name = _usage.model if _usage.model is defined else 'gemini' %}
+    {% set _usage_pct = (_used_today / _daily_limit * 100) if _daily_limit and _daily_limit > 0 else 0 %}
+    {% if _usage_pct > 90 %}
+        {% set _bar_class = 'bar-danger' %}
+    {% elif _usage_pct >= 70 %}
+        {% set _bar_class = 'bar-warn' %}
+    {% else %}
+        {% set _bar_class = 'bar-ok' %}
+    {% endif %}
+
+    <section class="api-usage-section" aria-label="Gemini API usage">
+        <h2 class="section-title">Gemini API Usage</h2>
+        <div class="api-usage-card" data-widget="gemini-usage" data-model="{{ _model_name }}">
+            <div class="api-usage-header">
+                <span class="api-usage-number">
+                    <span data-usage-used>{{ _used_today }}</span><span class="api-usage-number-divider"> / </span><span data-usage-limit>{{ _daily_limit }}</span>
+                </span>
+                <span class="api-usage-label">calls today</span>
+            </div>
+            <div class="api-usage-bar" role="progressbar"
+                 aria-valuemin="0"
+                 aria-valuemax="{{ _daily_limit }}"
+                 aria-valuenow="{{ _used_today }}"
+                 aria-label="Gemini API daily usage">
+                <div class="api-usage-bar-fill {{ _bar_class }}"
+                     data-usage-fill
+                     style="width: {{ '%.1f'|format(_usage_pct if _usage_pct < 100 else 100) }}%"></div>
+            </div>
+            <p class="api-usage-breakdown">
+                <span data-usage-score>{{ _score_calls }}</span> for scoring
+                <span class="api-usage-breakdown-sep">&middot;</span>
+                <span data-usage-draft>{{ _draft_calls }}</span> for drafting
+            </p>
+        </div>
+    </section>
+
+    <section class="pipeline" aria-label="Pipeline stages">
+        <h2 class="section-title">Pipeline</h2>
+
+        {# Stage 1 #}
+        <article class="stage-card" data-stage-card="discover">
+            <div class="stage-badge" data-stage-badge="discover" aria-hidden="true">1</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Discover Professors</h3>
+                <p class="stage-desc">Find profs via OpenAlex API</p>
+                <p class="stage-pending" data-stage-pending="discover">Search globally for new professors</p>
+            </div>
+            <div class="stage-action">
+                <button type="button" class="btn btn-primary" data-stage="discover" data-action="run">Run Stage 1</button>
+            </div>
+            <div class="stage-progress" data-stage-progress="discover" hidden>
+                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar-fill" data-progress-fill="discover" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                    <span class="progress-count" data-progress-count="discover">0 of 0</span>
+                    <span class="progress-percent" data-progress-percent="discover">0%</span>
+                </div>
+                <ul class="log-list" data-log-list="discover" aria-live="polite"></ul>
+                <button type="button" class="btn btn-danger btn-sm" data-action="stop">Stop</button>
+            </div>
+        </article>
+
+        {# Stage 1.5 #}
+        {% set _score_pending = stats.score_pending if stats.score_pending is defined else 0 %}
+        <article class="stage-card" data-stage-card="score">
+            <div class="stage-badge badge-half" data-stage-badge="score" aria-hidden="true">1.5</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Prioritize Profs</h3>
+                <p class="stage-desc">Score each prof 0-100 for fit using Gemini AI</p>
+                <p class="stage-pending" data-stage-pending="score">
+                    {% if _score_pending == 0 %}
+                        All scored &#10003;
+                    {% else %}
+                        <span data-pending-count="score">{{ _score_pending }}</span> professors awaiting scoring
+                    {% endif %}
+                </p>
+            </div>
+            <div class="stage-action">
+                <button type="button" class="btn btn-primary" data-stage="score" data-action="run" {% if _score_pending == 0 %}disabled{% endif %}>Run Stage 1.5</button>
+            </div>
+            <div class="stage-progress" data-stage-progress="score" hidden>
+                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar-fill" data-progress-fill="score" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                    <span class="progress-count" data-progress-count="score">0 of 0</span>
+                    <span class="progress-percent" data-progress-percent="score">0%</span>
+                </div>
+                <ul class="log-list" data-log-list="score" aria-live="polite"></ul>
+                <button type="button" class="btn btn-danger btn-sm" data-action="stop">Stop</button>
+            </div>
+        </article>
+
+        {# Stage 1.6 #}
+        {% set _affinity_pending = stats.affinity_pending if stats.affinity_pending is defined else 0 %}
+        <article class="stage-card" data-stage-card="affinity">
+            <div class="stage-badge badge-half" data-stage-badge="affinity" aria-hidden="true">1.6</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Affinity Check</h3>
+                <p class="stage-desc">Identify likely Muslim profs to prioritize</p>
+                <p class="stage-pending" data-stage-pending="affinity">
+                    {% if _affinity_pending == 0 and _score_pending == 0 %}
+                        All checked &#10003;
+                    {% elif _affinity_pending > 0 %}
+                        <span data-pending-count="affinity">{{ _affinity_pending }}</span> scored profs awaiting affinity check
+                    {% else %}
+                        Run Stage 1.5 first
+                    {% endif %}
+                </p>
+            </div>
+            <div class="stage-action">
+                <button type="button" class="btn btn-primary" data-stage="affinity" data-action="run" {% if _affinity_pending == 0 %}disabled{% endif %}>Run Stage 1.6</button>
+            </div>
+            <div class="stage-progress" data-stage-progress="affinity" hidden>
+                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar-fill" data-progress-fill="affinity" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                    <span class="progress-count" data-progress-count="affinity">0 of 0</span>
+                    <span class="progress-percent" data-progress-percent="affinity">0%</span>
+                </div>
+                <ul class="log-list" data-log-list="affinity" aria-live="polite"></ul>
+                <button type="button" class="btn btn-danger btn-sm" data-action="stop">Stop</button>
+            </div>
+        </article>
+
+        {# Stage 2 #}
+        <article class="stage-card" data-stage-card="enrich">
+            <div class="stage-badge" data-stage-badge="enrich" aria-hidden="true">2</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Enrich with Emails</h3>
+                <p class="stage-desc">Scrape faculty pages for emails and lab info</p>
+                <p class="stage-pending" data-stage-pending="enrich">
+                    <span data-pending-count="enrich">{{ stats.enrich_pending }}</span> professors awaiting enrichment
+                </p>
+            </div>
+            <div class="stage-action">
+                <button type="button" class="btn btn-primary" data-stage="enrich" data-action="run" {% if stats.enrich_pending == 0 %}disabled{% endif %}>Run Stage 2</button>
+            </div>
+            <div class="stage-progress" data-stage-progress="enrich" hidden>
+                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar-fill" data-progress-fill="enrich" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                    <span class="progress-count" data-progress-count="enrich">0 of 0</span>
+                    <span class="progress-percent" data-progress-percent="enrich">0%</span>
+                </div>
+                <ul class="log-list" data-log-list="enrich" aria-live="polite"></ul>
+                <button type="button" class="btn btn-danger btn-sm" data-action="stop">Stop</button>
+            </div>
+        </article>
+
+        {# Stage 3 #}
+        <article class="stage-card" data-stage-card="draft">
+            <div class="stage-badge" data-stage-badge="draft" aria-hidden="true">3</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Draft Emails</h3>
+                <p class="stage-desc">Generate personalized emails with Gemini</p>
+                <p class="stage-pending" data-stage-pending="draft">
+                    <span data-pending-count="draft">{{ stats.draft_pending }}</span> professors ready for drafts
+                </p>
+            </div>
+            <div class="stage-action">
+                <button type="button" class="btn btn-primary" data-stage="draft" data-action="run" {% if stats.draft_pending == 0 %}disabled{% endif %}>Run Stage 3</button>
+            </div>
+            <div class="stage-progress" data-stage-progress="draft" hidden>
+                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar-fill" data-progress-fill="draft" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                    <span class="progress-count" data-progress-count="draft">0 of 0</span>
+                    <span class="progress-percent" data-progress-percent="draft">0%</span>
+                </div>
+                <ul class="log-list" data-log-list="draft" aria-live="polite"></ul>
+                <button type="button" class="btn btn-danger btn-sm" data-action="stop">Stop</button>
+            </div>
+        </article>
+
+        {# Stage 4 #}
+        <article class="stage-card" data-stage-card="review">
+            <div class="stage-badge" data-stage-badge="review" aria-hidden="true">4</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Review Drafts</h3>
+                <p class="stage-desc">Review and approve email drafts</p>
+                <p class="stage-pending">
+                    <span data-stat="drafts">{{ stats.drafts }}</span> drafts pending
+                </p>
+            </div>
+            <div class="stage-action">
+                <a href="/review" class="btn btn-secondary">Open Review &rarr;</a>
+            </div>
+        </article>
+
+        {# Stage 5 #}
+        <article class="stage-card" data-stage-card="send">
+            <div class="stage-badge" data-stage-badge="send" aria-hidden="true">5</div>
+            <div class="stage-body">
+                <h3 class="stage-title">Send Emails</h3>
+                <p class="stage-desc">Send approved emails via Gmail with resume attached</p>
+                <p class="stage-pending" data-stage-pending="send">
+                    <span data-pending-count="send">{{ stats.send_pending }}</span> approved &middot; <span data-stat="sent_today">{{ stats.sent_today }}</span>/15 sent today
+                </p>
+            </div>
+            <div class="stage-action">
+                <button type="button" class="btn btn-primary" data-stage="send" data-action="run" {% if stats.send_pending == 0 or stats.sent_today >= 15 %}disabled{% endif %}>Run Stage 5</button>
+            </div>
+            <div class="stage-progress" data-stage-progress="send" hidden>
+                <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar-fill" data-progress-fill="send" style="width: 0%"></div>
+                </div>
+                <div class="progress-meta">
+                    <span class="progress-count" data-progress-count="send">0 of 0</span>
+                    <span class="progress-percent" data-progress-percent="send">0%</span>
+                </div>
+                <ul class="log-list" data-log-list="send" aria-live="polite"></ul>
+                <button type="button" class="btn btn-danger btn-sm" data-action="stop">Stop</button>
+            </div>
+        </article>
+    </section>
+
+    {% if last_run %}
+    <section class="last-run" aria-label="Last run">
+        <h2 class="section-title">Last Run</h2>
+        <div class="last-run-card">
+            <div class="last-run-row">
+                <span class="last-run-label">Stage</span>
+                <span class="last-run-value">{{ last_run.stage }}</span>
+            </div>
+            <div class="last-run-row">
+                <span class="last-run-label">Finished</span>
+                <span class="last-run-value">{{ last_run.finished_at }}</span>
+            </div>
+            <div class="last-run-row">
+                <span class="last-run-label">Duration</span>
+                <span class="last-run-value">{{ last_run.duration }}</span>
+            </div>
+            {% if last_run.stats %}
+            <div class="last-run-row">
+                <span class="last-run-label">Stats</span>
+                <span class="last-run-value">
+                    {% for key, value in last_run.stats.items() %}
+                        <span class="badge badge-neutral">{{ key }}: {{ value }}</span>
+                    {% endfor %}
+                </span>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

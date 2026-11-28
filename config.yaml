@@ -1,0 +1,39 @@
+topics:
+  AI:
+  - machine learning
+  - deep learning
+  - NLP
+  - AI safety
+  quantum:
+  - quantum computing
+  - quantum information
+  - quantum algorithms
+  efficiency:
+  - energy-efficient hardware
+  - low-power computing
+  - green computing
+  med_tech:
+  - medical AI
+  - health informatics
+  - biomedical engineering
+  social_impact:
+  - AI for social good
+  - ICT4D
+  - computing for social impact
+countries:
+- Canada
+- USA
+- Singapore
+- Japan
+- UK
+- Germany
+- France
+- Netherlands
+- Switzerland
+send_limits:
+  max_per_day: 15
+  min_delay_seconds: 300
+  max_delay_seconds: 900
+resume_path: your_resume.pdf
+my_name: Your Name
+sender_email: you@gmail.com

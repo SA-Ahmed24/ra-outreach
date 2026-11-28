@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% set active_page = 'settings' %}
+{% block title %}Settings &middot; RA Outreach Pipeline{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <h1>Settings &amp; Setup</h1>
+    <p class="page-subhead">Configure credentials and verify required files.</p>
+</header>
+
+<section class="settings-section" aria-label="Setup status">
+    <h2 class="section-title">Setup Status</h2>
+    <ul class="check-list check-list-card">
+        {% for check in checks %}
+        <li class="check-item">
+            <span class="status-icon status-{{ check.status }}" aria-label="{{ check.status }}">
+                {% if check.status == 'ok' %}&#10003;
+                {% elif check.status == 'warn' %}&#9888;
+                {% else %}&#10005;{% endif %}
+            </span>
+            <div class="check-text">
+                <strong>{{ check.name }}</strong>
+                {% if check.detail %}<span class="check-detail">{{ check.detail }}</span>{% endif %}
+            </div>
+            <span class="check-pill check-pill-{{ check.status }}">
+                {% if check.status == 'ok' %}OK
+                {% elif check.status == 'warn' %}Warning
+                {% else %}Missing{% endif %}
+            </span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="settings-section" aria-label="Configuration">
+    <h2 class="section-title">Configuration</h2>
+    <form method="POST" action="/settings" class="settings-form">
+        <div class="form-row">
+            <label for="google_api_key" class="form-label">Google AI API Key</label>
+            <input
+                type="password"
+                id="google_api_key"
+                name="google_api_key"
+                class="form-input"
+                autocomplete="new-password"
+                placeholder="{% if config.google_api_key_set %}***{% else %}Paste your Gemini API key{% endif %}"
+            >
+            <small class="form-help">Used for generating draft emails via Gemini. Get one at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="ext-link">aistudio.google.com</a>.</small>
+        </div>
+        <div class="form-row">
+            <label for="gmail_address" class="form-label">Gmail Address</label>
+            <input
+                type="email"
+                id="gmail_address"
+                name="gmail_address"
+                class="form-input"
+                value="{{ config.gmail_address or '' }}"
+                placeholder="you@gmail.com"
+                autocomplete="username"
+            >
+            <small class="form-help">The Gmail account used to authenticate with SMTP. Must have 2-Step Verification enabled.</small>
+        </div>
+        <div class="form-row">
+            <label for="gmail_app_password" class="form-label">Gmail App Password</label>
+            <input
+                type="password"
+                id="gmail_app_password"
+                name="gmail_app_password"
+                class="form-input"
+                autocomplete="new-password"
+                placeholder="{% if config.gmail_app_password_set %}*** (already saved){% else %}xxxx xxxx xxxx xxxx{% endif %}"
+            >
+            <small class="form-help">A 16-character app password from <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" class="ext-link">myaccount.google.com/apppasswords</a>. Spaces are stripped automatically.</small>
+        </div>
+        <div class="form-row">
+            <label for="sender_email" class="form-label">Sender (From:) Email</label>
+            <input
+                type="email"
+                id="sender_email"
+                name="sender_email"
+                class="form-input"
+                value="{{ config.sender_email or '' }}"
+                placeholder="you@university.edu"
+            >
+            <small class="form-help">Address shown in the <strong>From:</strong> header. If different from your Gmail address, set it up as a <a href="https://support.google.com/mail/answer/22370" target="_blank" rel="noopener noreferrer" class="ext-link">Send mail as</a> alias in Gmail first. Leave blank to use your Gmail address.</small>
+        </div>
+        <div class="form-actions form-actions-end">
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
+</section>
+
+<section class="settings-section" aria-label="Files">
+    <h2 class="section-title">Files</h2>
+    <ul class="check-list check-list-card">
+        {% set resume_check = checks|selectattr('key', 'equalto', 'resume_pdf')|list %}
+        {% set resume_status = resume_check[0].status if resume_check else 'missing' %}
+        <li class="check-item">
+            <span class="status-icon status-{{ resume_status }}" aria-label="{{ resume_status }}">
+                {% if resume_status == 'ok' %}&#10003;{% elif resume_status == 'warn' %}&#9888;{% else %}&#10005;{% endif %}
+            </span>
+            <div class="check-text">
+                <strong>{{ config.resume_path or 'resume.pdf' }}</strong>
+                <span class="check-detail">Place in project root. Attached to every outgoing email.</span>
+            </div>
+            <span class="check-pill check-pill-{{ resume_status }}">
+                {% if resume_status == 'ok' %}Present{% else %}Missing{% endif %}
+            </span>
+        </li>
+    </ul>
+</section>
+
+<section class="settings-section" aria-label="Quick reference">
+    <h2 class="section-title">Quick Reference</h2>
+    <details class="reference-card">
+        <summary class="reference-summary">Pipeline order</summary>
+        <div class="reference-body">
+            <ol class="reference-list">
+                <li><strong>Discover</strong> &mdash; Find professors via Semantic Scholar</li>
+                <li><strong>Enrich</strong> &mdash; Scrape faculty pages for emails and lab info</li>
+                <li><strong>Draft</strong> &mdash; Generate personalized emails with Gemini</li>
+                <li><strong>Review</strong> &mdash; Approve or edit drafts manually</li>
+                <li><strong>Send</strong> &mdash; Send approved emails via Gmail</li>
+            </ol>
+        </div>
+    </details>
+    <details class="reference-card">
+        <summary class="reference-summary">Daily send limit</summary>
+        <div class="reference-body">
+            <p>The pipeline sends a maximum of <strong>15 emails per day</strong> to avoid Gmail rate limits and stay under spam thresholds.</p>
+        </div>
+    </details>
+    <details class="reference-card">
+        <summary class="reference-summary">Where to get keys</summary>
+        <div class="reference-body">
+            <ul class="reference-list">
+                <li>
+                    <strong>Gemini API key</strong> &mdash;
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="ext-link">Google AI Studio</a>
+                </li>
+                <li>
+                    <strong>Gmail App Password</strong> &mdash;
+                    <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer" class="ext-link">myaccount.google.com/apppasswords</a>
+                    (requires 2-Step Verification on your Google account)
+                </li>
+            </ul>
+        </div>
+    </details>
+</section>
+{% endblock %}

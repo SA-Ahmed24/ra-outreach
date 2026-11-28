@@ -1,0 +1,21 @@
+# Secrets & personal data
+.env
+.flask_secret
+credentials.json
+token.json
+*.pdf
+
+# Local data
+outreach.db
+*.db
+send_errors.log
+*.log
+
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# OS / tools
+.DS_Store
+.claude/

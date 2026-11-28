@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% set active_page = 'review' %}
+{% block title %}Review Drafts &middot; RA Outreach Pipeline{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <h1>Email Drafts to Review</h1>
+    <p class="page-subhead">
+        {{ drafts|length }} pending &middot; {{ stats.sent_total }} sent so far
+    </p>
+</header>
+
+{% if drafts and drafts|length > 0 %}
+<section class="draft-list" aria-label="Pending drafts">
+    {% for draft in drafts %}
+    <article class="draft-card">
+        <div class="draft-card-body">
+            <div class="draft-card-head">
+                <h3 class="draft-card-name">{{ draft.name }}</h3>
+                {% if draft.research_area %}
+                <span class="badge badge-area">{{ draft.research_area }}</span>
+                {% endif %}
+            </div>
+            <p class="draft-card-meta">
+                {{ draft.university }}{% if draft.country %} &middot; {{ draft.country }}{% endif %}
+            </p>
+            {% if draft.subject %}
+            <p class="draft-card-subject">
+                <span class="draft-card-subject-label">Subject</span>
+                <span class="draft-card-subject-text">{{ draft.subject }}</span>
+            </p>
+            {% endif %}
+        </div>
+        <div class="draft-card-action">
+            <a href="/review/{{ draft.id }}" class="btn btn-secondary">Review &rarr;</a>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+<section class="empty-state" aria-label="No drafts">
+    <div class="empty-state-icon" aria-hidden="true">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+            <polyline points="22,6 12,13 2,6"></polyline>
+        </svg>
+    </div>
+    <h2 class="empty-state-title">No drafts to review</h2>
+    <p class="empty-state-text">Run Stage 3 from the dashboard to generate drafts.</p>
+    <a href="/" class="btn btn-primary">Back to Dashboard</a>
+</section>
+{% endif %}
+{% endblock %}
